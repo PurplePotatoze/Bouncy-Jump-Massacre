@@ -89,7 +89,8 @@
     let slope1, slope2;
     let bounce;
     let cover;
-    let timer = 100;
+    let timer = 180;
+    let timerCapacity = 180;
     let preL1, preL2, preL3, preL4;
     let l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l20, l21, l22;
     let deathScreen;
@@ -347,7 +348,8 @@
       score = 0;
       lastScoredWall = 0;
 
-      timer = 100;
+      timerCapacity = 180;
+      timer = timerCapacity;
       wall = 1;
 
       x = 150;
@@ -510,6 +512,63 @@
       }
 
       return best;
+    }
+
+    function advanceBullet(bullet, fScale) {
+      const startX = bullet.x;
+      const startY = bullet.y;
+      const dx = bullet.vx * fScale;
+      const dy = bullet.vy * fScale;
+      const steps = max(1, ceil(max(abs(dx), abs(dy)) / 8));
+      let previousY = startY;
+
+      for (let step = 1; step <= steps; step++) {
+        const t = step / steps;
+        const nextX = startX + dx * t;
+        const nextY = startY + dy * t;
+        const surface = getBulletSurface(nextX + 25);
+
+        if (surface) {
+          const previousBottom = previousY + 50;
+          const nextBottom = nextY + 50;
+          const crossedSurface =
+            previousBottom <= surface.y &&
+            nextBottom >= surface.y;
+          const movingIntoSurface =
+            bullet.vx * (-surface.slope) + bullet.vy > 0;
+
+          if (crossedSurface && movingIntoSurface) {
+            bullet.x = nextX;
+            bullet.y = surface.y - 50;
+
+            let normalX = -surface.slope;
+            let normalY = 1;
+            const normalLength = sqrt(
+              normalX * normalX + normalY * normalY
+            );
+
+            normalX /= normalLength;
+            normalY /= normalLength;
+
+            const dot =
+              bullet.vx * normalX +
+              bullet.vy * normalY;
+
+            bullet.vx =
+              (bullet.vx - 2 * dot * normalX) * 0.8;
+            bullet.vy =
+              (bullet.vy - 2 * dot * normalY) * 0.8;
+
+            bullet.bounces++;
+            return;
+          }
+        }
+
+        previousY = nextY;
+      }
+
+      bullet.x = startX + dx;
+      bullet.y = startY + dy;
     }
 
     function getSlopeAngle(worldX) {
@@ -799,7 +858,7 @@
         fill(255, 70, 0);
       }
 
-      rect(200, 80, 8 * timer, 80);
+      rect(200, 80, 800 * (timer / timerCapacity), 80);
 
       if (wall === 1) {
         image(timer1, 380, 45, 400, 130);
@@ -883,7 +942,8 @@
         }
 
         wall = 1;
-        timer = 100;
+        timerCapacity *= 0.98;
+        timer = timerCapacity;
       }
 
       if (x + 100 > rightWallX) {
@@ -899,7 +959,8 @@
         }
 
         wall = 2;
-        timer = 100;
+        timerCapacity *= 0.98;
+        timer = timerCapacity;
       }
 
       y += vy * fScale;
@@ -969,11 +1030,7 @@
         for (let i = bullets.length - 1; i >= 0; i--) {
           let bullet = bullets[i];
 
-          let previousBulletX = bullet.x;
-          let previousBulletY = bullet.y;
-
-          bullet.x += bullet.vx * fScale;
-          bullet.y += bullet.vy * fScale;
+          advanceBullet(bullet, fScale);
 
           let overlapping =
             bullet.x < x + 100 &&
@@ -1027,36 +1084,6 @@
           if (hitEnemy) {
             bullets.splice(i, 1);
             continue;
-          }
-
-          let previousSurface = getBulletSurface(previousBulletX + 25);
-          let currentSurface = getBulletSurface(bullet.x + 25);
-
-          if (previousSurface && currentSurface) {
-            let previousDistance = previousBulletY + 50 - previousSurface.y;
-            let currentDistance = bullet.y + 50 - currentSurface.y;
-
-            if (
-              previousDistance <= 0 &&
-              currentDistance >= 0 &&
-              bullet.vx * (-currentSurface.slope) + bullet.vy > 0
-            ) {
-              bullet.y = currentSurface.y - 50;
-
-              let normalX = -currentSurface.slope;
-              let normalY = 1;
-              let normalLength = sqrt(normalX * normalX + normalY * normalY);
-
-              normalX /= normalLength;
-              normalY /= normalLength;
-
-              let dot = bullet.vx * normalX + bullet.vy * normalY;
-
-              bullet.vx = (bullet.vx - 2 * dot * normalX) * 0.8;
-              bullet.vy = (bullet.vy - 2 * dot * normalY) * 0.8;
-
-              bullet.bounces++;
-            }
           }
 
           push();
@@ -1233,17 +1260,34 @@
       }
 
       if (keyCode === 32 && canShoot >= 40) {
-        let pivotX = x + 50;
-        let pivotY = y + 50;
+        const pivotX = x + 50;
+        const pivotY = y + 50;
+        const aimAngle = angles + flipAngle;
+        const directionX = facing * cos(aimAngle);
+        const directionY = facing * sin(aimAngle);
+        const directionLength = sqrt(
+          directionX * directionX + directionY * directionY
+        );
+        const rotatedDirectionX = directionLength > 0.0001
+          ? directionX / directionLength
+          : facing;
+        const rotatedDirectionY = directionLength > 0.0001
+          ? directionY / directionLength
+          : 0;
+        const bulletX = pivotX + rotatedDirectionX * 65;
+        const bulletY = pivotY + rotatedDirectionY * 65;
+        let bulletStartX = bulletX - 25;
+        let bulletStartY = bulletY - 25;
+        const muzzleSurface = getBulletSurface(bulletX);
 
-        let directionX = facing * cos(angles);
-        let directionY = facing * sin(angles);
-
-        let rotatedDirectionX = directionX * cos(flipAngle) - directionY * sin(flipAngle);
-        let rotatedDirectionY = directionX * sin(flipAngle) + directionY * cos(flipAngle);
-
-        let bulletX = pivotX + rotatedDirectionX * 65;
-        let bulletY = pivotY + rotatedDirectionY * 65;
+        if (
+          muzzleSurface &&
+          pivotY < muzzleSurface.y &&
+          bulletStartY < muzzleSurface.y &&
+          bulletStartY + 50 > muzzleSurface.y
+        ) {
+          bulletStartY = muzzleSurface.y - 50;
+        }
 
         blasts.push({
           x: bulletX - 10,
@@ -1254,18 +1298,26 @@
         });
 
         bullets.push({
-          x: bulletX - 25,
-          y: bulletY - 25,
+          x: bulletStartX,
+          y: bulletStartY,
           vx: rotatedDirectionX * 40,
           vy: rotatedDirectionY * 40,
           bounces: 0,
           hasLeftPlayer: false
         });
 
-        vx = -25 * directionX;
-        vy = -30 * sin(angles);
+        const wasGrounded = canJump;
 
-        canJump = false;
+        vx = constrain(
+          vx - rotatedDirectionX * 8,
+          -12,
+          12
+        );
+
+        if (!wasGrounded) {
+          vy = max(-8, vy - rotatedDirectionY * 5);
+        }
+
         canShoot = 0;
       }
     }
