@@ -38,8 +38,8 @@ The score shows who you are the closest to in terms of intelligence and everythi
 5-10 - drake the rapper<br>
 11-20 - aashvik goel (friend)<br>
 21-30 - kendrick lamar<br>
-31-40 - jayden leaokittikul (friend)<br>
-41-50 - tyler chair (friend)<br>
+31-40 - tyler chiar (friend)<br>
+41-50 - jayden leaokittikul (friend)<br>
 51-60 - mr beast<br>
 61-70 - caseoh<br>
 71-80 - uncle roger<br>
